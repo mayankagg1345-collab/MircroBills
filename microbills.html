@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chai &amp; Micro-Spend Tracker</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-16">
+
+  <!-- Main Mobile-Friendly Container -->
+  <div class="max-w-md mx-auto px-4 pt-5 space-y-5">
+
+    <!-- App Header -->
+    <header class="flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">MicroSpend</h1>
+          <span
+            id="sync-badge"
+            class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
+          >
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="sync-text">Syncing...</span>
+          </span>
+        </div>
+        <p id="today-date" class="text-xs font-medium text-slate-500 mt-0.5"></p>
+      </div>
+      <button
+        id="edit-budget-btn"
+        type="button"
+        class="text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 active:scale-95 transition px-3 py-2 rounded-xl"
+      >
+        Edit Budget
+      </button>
+    </header>
+
+    <!-- Segmented Tab Navigation -->
+    <nav class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-2xl" aria-label="Views">
+      <button
+        id="tab-today"
+        type="button"
+        class="py-2 text-xs font-semibold rounded-xl bg-white text-slate-900 shadow-sm transition"
+      >
+        Today
+      </button>
+      <button
+        id="tab-history"
+        type="button"
+        class="py-2 text-xs font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition"
+      >
+        7-Day History
+      </button>
+    </nav>
+
+    <!-- ================= TODAY VIEW ================= -->
+    <div id="view-today" class="space-y-5">
+
+    <!-- 1. Daily Budget Header Card -->
+    <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Spent Today</p>
+          <p id="total-spent" class="text-3xl font-bold text-slate-900 mt-0.5">₹0</p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs font-medium text-slate-400">Remaining</p>
+          <p id="remaining-budget" class="text-lg font-semibold text-emerald-600">₹300</p>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="space-y-1.5">
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            id="budget-progress"
+            class="h-full bg-emerald-500 rounded-full transition-all duration-300"
+            style="width: 0%"
+          ></div>
+        </div>
+        <div class="flex justify-between text-xs text-slate-500">
+          <span id="budget-status-text">0% of daily limit</span>
+          <span>Limit: <strong id="daily-limit-display" class="text-slate-700">₹300</strong></span>
+        </div>
+      </div>
+
+      <!-- Inline Budget Editor (Hidden by default) -->
+      <form id="budget-edit-form" class="hidden pt-3 border-t border-slate-100 flex items-center gap-2">
+        <div class="relative flex-1">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">₹</span>
+          <input
+            id="budget-input"
+            type="number"
+            min="10"
+            step="10"
+            required
+            placeholder="Daily limit"
+            class="w-full pl-7 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <button
+          type="submit"
+          class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition"
+        >
+          Save
+        </button>
+        <button
+          id="cancel-budget-btn"
+          type="button"
+          class="px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 rounded-xl"
+        >
+          Cancel
+        </button>
+      </form>
+    </section>
+
+    <!-- 2. One-Tap Quick Add Presets -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-700">Quick Tap</h2>
+        <span class="text-xs text-slate-400">Logs instantly</span>
+      </div>
+      <div id="preset-grid" class="grid grid-cols-3 gap-2.5">
+        <!-- Preset chips injected by JS -->
+      </div>
+    </section>
+
+    <!-- 3. Custom Micro-Spend Form -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+      <h2 class="text-sm font-semibold text-slate-700">Custom Spend</h2>
+      <form id="custom-spend-form" class="space-y-3">
+        <div class="grid grid-cols-3 gap-2.5">
+          <!-- Amount Input -->
+          <div class="relative col-span-1">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">₹</span>
+            <input
+              id="custom-amount"
+              type="number"
+              min="1"
+              step="any"
+              required
+              placeholder="0"
+              class="w-full pl-7 pr-2.5 py-2.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <!-- Short Label Input -->
+          <input
+            id="custom-label"
+            type="text"
+            maxlength="40"
+            placeholder="Label (e.g. Samosa, Auto)"
+            class="col-span-2 px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        <!-- Category Selector + Submit -->
+        <div class="flex items-center gap-2.5">
+          <select
+            id="custom-category"
+            class="flex-1 px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-medium"
+          >
+            <option value="Food & Drinks">Food &amp; Drinks</option>
+            <option value="Commute">Commute</option>
+            <option value="Campus/Xerox">Campus/Xerox</option>
+            <option value="Misc">Misc</option>
+          </select>
+          <button
+            type="submit"
+            class="px-5 py-2.5 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 transition rounded-xl"
+          >
+            + Add
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. Simple Daily Digest -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-700">Today's Digest</h2>
+        <!-- Reset Day Trigger / Inline Confirm -->
+        <div id="reset-controls" class="flex items-center gap-1.5">
+          <button
+            id="reset-day-btn"
+            type="button"
+            class="text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg transition"
+          >
+            Reset Day
+          </button>
+          <div id="reset-confirm-group" class="hidden flex items-center gap-1.5">
+            <span class="text-xs text-slate-500">Clear all?</span>
+            <button
+              id="confirm-reset-btn"
+              type="button"
+              class="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 px-2.5 py-1 rounded-lg"
+            >
+              Yes
+            </button>
+            <button
+              id="cancel-reset-btn"
+              type="button"
+              class="text-xs font-medium text-slate-500 hover:text-slate-700 px-2 py-1 rounded-lg"
+            >
+              No
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Grid -->
+      <div id="digest-grid" class="grid grid-cols-2 gap-2">
+        <!-- Category totals injected by JS -->
+      </div>
+    </section>
+
+    <!-- 5. Today's Spend Feed -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-700">Today's Feed</h2>
+        <span id="tx-count" class="text-xs font-medium text-slate-400">0 entries</span>
+      </div>
+      <div id="spend-feed" class="space-y-2">
+        <!-- Transactions injected by JS -->
+      </div>
+    </section>
+
+    </div>
+    <!-- ================= END TODAY VIEW ================= -->
+
+    <!-- ================= 7-DAY HISTORY VIEW ================= -->
+    <div id="view-history" class="hidden space-y-5">
+
+      <!-- 1. Weekly Summary Card -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-4">
+        <div class="grid grid-cols-3 gap-2 items-end">
+          <div>
+            <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">7-Day Total</p>
+            <p id="weekly-total" class="text-2xl font-bold text-slate-900 mt-0.5">₹0</p>
+          </div>
+          <div class="text-center">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Daily Avg</p>
+            <p id="weekly-avg" class="text-lg font-semibold text-indigo-600 mt-0.5">₹0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Under Limit</p>
+            <p id="weekly-under-budget" class="text-lg font-semibold text-emerald-600 mt-0.5">7/7</p>
+          </div>
+        </div>
+
+        <!-- Weekly Budget Status -->
+        <div class="space-y-1.5">
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              id="weekly-progress"
+              class="h-full bg-emerald-500 rounded-full transition-all duration-300"
+              style="width: 0%"
+            ></div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500">
+            <span id="weekly-status-text">0% of weekly budget</span>
+            <span>7-Day Limit: <strong id="weekly-limit-display" class="text-slate-700">₹2,100</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 7-Day Vertical Bar Chart (Pure HTML/CSS) -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-700">Last 7 Days</h2>
+          <span class="text-[11px] text-slate-400 flex items-center gap-1.5">
+            <span class="inline-block w-3 border-t border-dashed border-amber-500"></span>
+            Daily limit
+          </span>
+        </div>
+
+        <!-- Chart Container -->
+        <div class="relative pt-4 pb-1">
+          <!-- Dashed Daily Limit Reference Line -->
+          <div
+            id="chart-limit-line"
+            class="absolute left-0 right-0 border-t border-dashed border-amber-400/90 pointer-events-none z-10 transition-all duration-300"
+            style="bottom: 50%;"
+          >
+            <span
+              id="chart-limit-label"
+              class="absolute right-0 -top-4 text-[10px] font-semibold text-amber-600 bg-white/90 px-1 rounded"
+            >
+              ₹300
+            </span>
+          </div>
+
+          <!-- 7 Bars Grid -->
+          <div id="weekly-bar-chart" class="grid grid-cols-7 gap-2 items-end h-40">
+            <!-- Bars injected by JS -->
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center">Tap any bar or day below to inspect spends</p>
+      </section>
+
+      <!-- 3. Expandable 7-Day Breakdown List -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-700">Daily Logs</h2>
+          <span class="text-xs text-slate-400">Newest first</span>
+        </div>
+        <div id="history-day-list" class="space-y-2">
+          <!-- Day rows injected by JS -->
+        </div>
+      </section>
+
+      <!-- 4. History Utility Actions (Demo Week & Reset All) -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <button
+          id="fill-demo-btn"
+          type="button"
+          class="text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 active:scale-95 transition px-3 py-2 rounded-xl"
+        >
+          Fill Demo Week
+        </button>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="reset-all-btn"
+            type="button"
+            class="text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-xl transition"
+          >
+            Reset All Data
+          </button>
+          <div id="reset-all-confirm-group" class="hidden flex items-center gap-1.5">
+            <span class="text-xs text-slate-500">Wipe all days?</span>
+            <button
+              id="confirm-reset-all-btn"
+              type="button"
+              class="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 px-2.5 py-1.5 rounded-lg"
+            >
+              Yes
+            </button>
+            <button
+              id="cancel-reset-all-btn"
+              type="button"
+              class="text-xs font-medium text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg"
+            >
+              No
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+    <!-- ================= END 7-DAY HISTORY VIEW ================= -->
+
+  </div>
+
+  <!-- Floating Toast Notification -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap"
+  ></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      addDoc,
+      deleteDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Firebase Environment Config ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeBudget = null;
+    let unsubscribeTx = null;
+
+    // --- Configuration & Constants ---
+    const DEFAULT_BUDGET = 300;
+
+    // Preset chips for one-tap logging
+    const PRESETS = [
+      { label: 'Chai', amount: 15, category: 'Food & Drinks', icon: '☕' },
+      { label: 'Snacks', amount: 30, category: 'Food & Drinks', icon: '🥟' },
+      { label: 'Auto', amount: 40, category: 'Commute', icon: '🛺' },
+      { label: 'Xerox', amount: 10, category: 'Campus/Xerox', icon: '🖨️' },
+      { label: 'Coffee', amount: 25, category: 'Food & Drinks', icon: '🧋' },
+      { label: 'Water', amount: 20, category: 'Food & Drinks', icon: '💧' }
+    ];
+
+    // Category styling metadata
+    const CATEGORIES = {
+      'Food & Drinks': { icon: '☕', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      'Commute':       { icon: '🛺', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+      'Campus/Xerox':  { icon: '📄', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      'Misc':          { icon: '⚡', badge: 'bg-slate-100 text-slate-700 border-slate-200' }
+    };
+
+    // --- State ---
+    let dailyBudget = DEFAULT_BUDGET;
+    // Map of 'YYYY-MM-DD' -> Array of transaction objects (synced from Firestore)
+    let historyByDate = {};
+    let activeTab = 'today'; // 'today' | 'history'
+    let expandedDateKey = null;
+    let toastTimer = null;
+
+    // --- DOM Elements ---
+    const todayDateEl = document.getElementById('today-date');
+    const syncBadgeEl = document.getElementById('sync-badge');
+    const syncDotEl = document.getElementById('sync-dot');
+    const syncTextEl = document.getElementById('sync-text');
+
+    const tabTodayBtn = document.getElementById('tab-today');
+    const tabHistoryBtn = document.getElementById('tab-history');
+    const viewTodayEl = document.getElementById('view-today');
+    const viewHistoryEl = document.getElementById('view-history');
+
+    const totalSpentEl = document.getElementById('total-spent');
+    const remainingBudgetEl = document.getElementById('remaining-budget');
+    const budgetProgressEl = document.getElementById('budget-progress');
+    const budgetStatusTextEl = document.getElementById('budget-status-text');
+    const dailyLimitDisplayEl = document.getElementById('daily-limit-display');
+
+    const editBudgetBtn = document.getElementById('edit-budget-btn');
+    const budgetEditForm = document.getElementById('budget-edit-form');
+    const budgetInput = document.getElementById('budget-input');
+    const cancelBudgetBtn = document.getElementById('cancel-budget-btn');
+
+    const presetGrid = document.getElementById('preset-grid');
+    const customSpendForm = document.getElementById('custom-spend-form');
+    const customAmountInput = document.getElementById('custom-amount');
+    const customLabelInput = document.getElementById('custom-label');
+    const customCategorySelect = document.getElementById('custom-category');
+
+    const digestGrid = document.getElementById('digest-grid');
+    const spendFeed = document.getElementById('spend-feed');
+    const txCountEl = document.getElementById('tx-count');
+
+    const resetDayBtn = document.getElementById('reset-day-btn');
+    const resetConfirmGroup = document.getElementById('reset-confirm-group');
+    const confirmResetBtn = document.getElementById('confirm-reset-btn');
+    const cancelResetBtn = document.getElementById('cancel-reset-btn');
+
+    // History DOM Elements
+    const weeklyTotalEl = document.getElementById('weekly-total');
+    const weeklyAvgEl = document.getElementById('weekly-avg');
+    const weeklyUnderBudgetEl = document.getElementById('weekly-under-budget');
+    const weeklyProgressEl = document.getElementById('weekly-progress');
+    const weeklyStatusTextEl = document.getElementById('weekly-status-text');
+    const weeklyLimitDisplayEl = document.getElementById('weekly-limit-display');
+    const chartLimitLineEl = document.getElementById('chart-limit-line');
+    const chartLimitLabelEl = document.getElementById('chart-limit-label');
+    const weeklyBarChartEl = document.getElementById('weekly-bar-chart');
+    const historyDayListEl = document.getElementById('history-day-list');
+    const fillDemoBtn = document.getElementById('fill-demo-btn');
+    const resetAllBtn = document.getElementById('reset-all-btn');
+    const resetAllConfirmGroup = document.getElementById('reset-all-confirm-group');
+    const confirmResetAllBtn = document.getElementById('confirm-reset-all-btn');
+    const cancelResetAllBtn = document.getElementById('cancel-reset-all-btn');
+
+    const toastEl = document.getElementById('toast');
+
+    // --- Sync Status UI Helper ---
+    function setSyncStatus(state, label) {
+      if (state === 'synced') {
+        syncBadgeEl.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        syncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        syncTextEl.textContent = label || 'Cloud Synced';
+      } else if (state === 'syncing') {
+        syncBadgeEl.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+        syncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+        syncTextEl.textContent = label || 'Syncing...';
+      } else {
+        syncBadgeEl.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        syncDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+        syncTextEl.textContent = label || 'Sync Error';
+      }
+    }
+
+    // --- Date Helpers (Local Timezone YYYY-MM-DD) ---
+    function getLocalDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getLast7Days() {
+      const days = [];
+      const now = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const key = getLocalDateKey(d);
+        days.push({
+          key,
+          dateObj: d,
+          shortDay: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+          fullLabel: i === 0
+            ? 'Today'
+            : i === 1
+              ? 'Yesterday'
+              : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+        });
+      }
+      return days;
+    }
+
+    function getTodayTransactions() {
+      const todayKey = getLocalDateKey();
+      return historyByDate[todayKey] || [];
+    }
+
+    function normalizeCategory(cat) {
+      if (CATEGORIES[cat]) return cat;
+      if (cat === 'Food & Chai') return 'Food & Drinks';
+      if (cat === 'Campus/Work') return 'Campus/Xerox';
+      return 'Misc';
+    }
+
+    // --- Firestore Path Helpers (Strict User-Scoped Paths) ---
+    function getBudgetDocRef(uid) {
+      return doc(db, 'artifacts', appId, 'users', uid, 'settings', 'budget');
+    }
+
+    function getTransactionsColRef(uid) {
+      return collection(db, 'artifacts', appId, 'users', uid, 'transactions');
+    }
+
+    function getTransactionDocRef(uid, txId) {
+      return doc(db, 'artifacts', appId, 'users', uid, 'transactions', txId);
+    }
+
+    // --- Firebase Initialization & Real-Time Listeners ---
+    async function initFirebase() {
+      if (!firebaseConfig) {
+        setSyncStatus('error', 'No Cloud Config');
+        showToast('Firebase config not found');
+        return;
+      }
+
+      try {
+        setSyncStatus('syncing', 'Connecting...');
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Authenticate FIRST before any Firestore queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) {
+          setSyncStatus('error', 'Auth Failed');
+          return;
+        }
+
+        startRealtimeSync(currentUser.uid);
+      } catch (err) {
+        console.error('Firebase init/auth error:', err);
+        setSyncStatus('error', 'Auth Error');
+        showToast('Could not connect to cloud');
+      }
+    }
+
+    function startRealtimeSync(uid) {
+      if (unsubscribeBudget) unsubscribeBudget();
+      if (unsubscribeTx) unsubscribeTx();
+
+      // 1. Real-time listener for daily budget setting
+      unsubscribeBudget = onSnapshot(
+        getBudgetDocRef(uid),
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            if (typeof data.dailyBudget === 'number' && data.dailyBudget > 0) {
+              dailyBudget = data.dailyBudget;
+            }
+          } else {
+            dailyBudget = DEFAULT_BUDGET;
+          }
+          renderAll();
+          setSyncStatus('synced', 'Cloud Synced');
+        },
+        (err) => {
+          console.error('Budget snapshot error:', err);
+          setSyncStatus('error', 'Sync Error');
+        }
+      );
+
+      // 2. Real-time listener for all user transactions (grouped & sorted in JS memory)
+      unsubscribeTx = onSnapshot(
+        getTransactionsColRef(uid),
+        (snapshot) => {
+          const grouped = {};
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const dateKey = data.dateKey || getLocalDateKey(new Date(data.timestamp || Date.now()));
+            if (!grouped[dateKey]) grouped[dateKey] = [];
+            grouped[dateKey].push({
+              id: docSnap.id,
+              amount: Number(data.amount) || 0,
+              label: data.label || 'Spend',
+              category: normalizeCategory(data.category),
+              dateKey,
+              timestamp: data.timestamp || new Date().toISOString()
+            });
+          });
+
+          // Sort each day's transactions newest-first in memory
+          Object.keys(grouped).forEach((key) => {
+            grouped[key].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          });
+
+          historyByDate = grouped;
+          renderAll();
+          setSyncStatus('synced', 'Cloud Synced');
+        },
+        (err) => {
+          console.error('Transactions snapshot error:', err);
+          setSyncStatus('error', 'Sync Error');
+        }
+      );
+    }
+
+    // --- Utility Functions ---
+    function formatINR(num) {
+      const rounded = Math.round(num * 100) / 100;
+      return '₹' + rounded.toLocaleString('en-IN');
+    }
+
+    function formatTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('opacity-0');
+      toastEl.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('opacity-100');
+        toastEl.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    // --- Core Cloud Actions ---
+    async function saveBudgetToCloud(newBudget) {
+      if (!currentUser) {
+        showToast('Still connecting to cloud...');
+        return;
+      }
+      try {
+        setSyncStatus('syncing', 'Saving...');
+        await setDoc(getBudgetDocRef(currentUser.uid), {
+          dailyBudget: newBudget,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        showToast(`Daily limit set to ${formatINR(newBudget)}`);
+      } catch (err) {
+        console.error('Failed to save budget:', err);
+        setSyncStatus('error', 'Save Failed');
+        showToast('Failed to save budget');
+      }
+    }
+
+    async function addTransaction(amount, label, category) {
+      if (!currentUser) {
+        showToast('Still connecting to cloud...');
+        return;
+      }
+      const numericAmount = parseFloat(amount);
+      if (isNaN(numericAmount) || numericAmount <= 0) return;
+
+      const todayKey = getLocalDateKey();
+      const cleanCat = normalizeCategory(category);
+      const cleanLabel = label && label.trim() ? label.trim() : cleanCat;
+
+      try {
+        setSyncStatus('syncing', 'Syncing...');
+        await addDoc(getTransactionsColRef(currentUser.uid), {
+          amount: numericAmount,
+          label: cleanLabel,
+          category: cleanCat,
+          dateKey: todayKey,
+          timestamp: new Date().toISOString()
+        });
+        showToast(`Added ${formatINR(numericAmount)} • ${cleanLabel}`);
+      } catch (err) {
+        console.error('Failed to add transaction:', err);
+        setSyncStatus('error', 'Sync Error');
+        showToast('Failed to save spend');
+      }
+    }
+
+    async function deleteTransaction(id) {
+      if (!currentUser || !id) return;
+      try {
+        setSyncStatus('syncing', 'Deleting...');
+        await deleteDoc(getTransactionDocRef(currentUser.uid, id));
+        showToast('Entry removed');
+      } catch (err) {
+        console.error('Failed to delete transaction:', err);
+        setSyncStatus('error', 'Delete Failed');
+        showToast('Could not delete entry');
+      }
+    }
+
+    async function resetDay() {
+      if (!currentUser) return;
+      const todayTx = getTodayTransactions();
+      if (todayTx.length === 0) {
+        hideResetConfirm();
+        return;
+      }
+      try {
+        setSyncStatus('syncing', 'Clearing...');
+        await Promise.all(
+          todayTx.map(tx => deleteDoc(getTransactionDocRef(currentUser.uid, tx.id)))
+        );
+        hideResetConfirm();
+        showToast('Today’s spends cleared');
+      } catch (err) {
+        console.error('Failed to reset day:', err);
+        setSyncStatus('error', 'Sync Error');
+        showToast('Failed to clear today');
+      }
+    }
+
+    async function resetAllData() {
+      if (!currentUser) return;
+      const allTx = Object.values(historyByDate).flat();
+      if (allTx.length === 0) {
+        hideResetAllConfirm();
+        return;
+      }
+      try {
+        setSyncStatus('syncing', 'Wiping...');
+        await Promise.all(
+          allTx.map(tx => deleteDoc(getTransactionDocRef(currentUser.uid, tx.id)))
+        );
+        expandedDateKey = null;
+        hideResetAllConfirm();
+        showToast('All cloud history cleared');
+      } catch (err) {
+        console.error('Failed to wipe history:', err);
+        setSyncStatus('error', 'Sync Error');
+        showToast('Failed to clear history');
+      }
+    }
+
+    async function fillDemoWeek() {
+      if (!currentUser) {
+        showToast('Still connecting to cloud...');
+        return;
+      }
+      const days = getLast7Days();
+      const samplePools = [
+        [
+          { label: 'Morning Chai', amount: 15, category: 'Food & Drinks', hour: 9 },
+          { label: 'Auto to Campus', amount: 40, category: 'Commute', hour: 10 },
+          { label: 'Samosa & Chai', amount: 35, category: 'Food & Drinks', hour: 16 },
+          { label: 'Notes Xerox', amount: 20, category: 'Campus/Xerox', hour: 17 }
+        ],
+        [
+          { label: 'Cold Coffee', amount: 25, category: 'Food & Drinks', hour: 11 },
+          { label: 'Lunch Thali', amount: 120, category: 'Food & Drinks', hour: 13 },
+          { label: 'Bus Fare', amount: 25, category: 'Commute', hour: 18 },
+          { label: 'Evening Snacks', amount: 45, category: 'Food & Drinks', hour: 19 }
+        ],
+        [
+          { label: 'Chai', amount: 15, category: 'Food & Drinks', hour: 9 },
+          { label: 'Lab Printout', amount: 30, category: 'Campus/Xerox', hour: 12 },
+          { label: 'Auto Ride', amount: 60, category: 'Commute', hour: 15 },
+          { label: 'Momos & Water', amount: 110, category: 'Food & Drinks', hour: 18 },
+          { label: 'Late Coffee', amount: 50, category: 'Food & Drinks', hour: 21 },
+          { label: 'Stationery', amount: 85, category: 'Misc', hour: 21 }
+        ],
+        [
+          { label: 'Chai', amount: 15, category: 'Food & Drinks', hour: 10 },
+          { label: 'Water Bottle', amount: 20, category: 'Food & Drinks', hour: 14 },
+          { label: 'Auto', amount: 40, category: 'Commute', hour: 17 }
+        ],
+        [
+          { label: 'Breakfast Poha', amount: 40, category: 'Food & Drinks', hour: 9 },
+          { label: 'Xerox', amount: 10, category: 'Campus/Xerox', hour: 11 },
+          { label: 'Coffee', amount: 25, category: 'Food & Drinks', hour: 16 },
+          { label: 'Auto Share', amount: 30, category: 'Commute', hour: 19 },
+          { label: 'Snacks', amount: 60, category: 'Food & Drinks', hour: 20 }
+        ],
+        [
+          { label: 'Chai', amount: 15, category: 'Food & Drinks', hour: 10 },
+          { label: 'Burger & Fries', amount: 160, category: 'Food & Drinks', hour: 14 },
+          { label: 'Cab Split', amount: 90, category: 'Commute', hour: 18 },
+          { label: 'Ice Cream', amount: 70, category: 'Food & Drinks', hour: 21 }
+        ]
+      ];
+
+      const writes = [];
+      let filledDays = 0;
+
+      // Fill past 6 days that don't already have entries
+      days.slice(0, 6).forEach((day, idx) => {
+        if (!historyByDate[day.key] || historyByDate[day.key].length === 0) {
+          const pool = samplePools[idx % samplePools.length];
+          pool.forEach((item, itemIdx) => {
+            const ts = new Date(
+              day.dateObj.getFullYear(),
+              day.dateObj.getMonth(),
+              day.dateObj.getDate(),
+              item.hour,
+              15 + itemIdx * 7
+            );
+            writes.push(
+              addDoc(getTransactionsColRef(currentUser.uid), {
+                amount: item.amount,
+                label: item.label,
+                category: item.category,
+                dateKey: day.key,
+                timestamp: ts.toISOString()
+              })
+            );
+          });
+          filledDays++;
+        }
+      });
+
+      if (writes.length === 0) {
+        showToast('Past days already have data');
+        return;
+      }
+
+      try {
+        setSyncStatus('syncing', 'Adding Demo...');
+        await Promise.all(writes);
+        showToast(`Synced demo spends for ${filledDays} past days`);
+      } catch (err) {
+        console.error('Failed to fill demo week:', err);
+        setSyncStatus('error', 'Sync Error');
+        showToast('Could not add demo data');
+      }
+    }
+
+    // --- Tab Switching ---
+    function setActiveTab(tab) {
+      activeTab = tab;
+      if (tab === 'today') {
+        viewTodayEl.classList.remove('hidden');
+        viewHistoryEl.classList.add('hidden');
+        tabTodayBtn.className = 'py-2 text-xs font-semibold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        tabHistoryBtn.className = 'py-2 text-xs font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition';
+      } else {
+        viewTodayEl.classList.add('hidden');
+        viewHistoryEl.classList.remove('hidden');
+        tabHistoryBtn.className = 'py-2 text-xs font-semibold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        tabTodayBtn.className = 'py-2 text-xs font-semibold rounded-xl text-slate-500 hover:text-slate-700 transition';
+        renderHistory();
+      }
+    }
+
+    // --- Rendering Functions (Today) ---
+    function renderPresets() {
+      presetGrid.innerHTML = '';
+      PRESETS.forEach(preset => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'flex flex-col items-start justify-between p-3 bg-white border border-slate-100 rounded-2xl shadow-sm hover:border-indigo-200 hover:bg-indigo-50/30 active:scale-95 transition text-left';
+        btn.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="text-lg leading-none">${preset.icon}</span>
+            <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md">${formatINR(preset.amount)}</span>
+          </div>
+          <span class="text-xs font-semibold text-slate-700 mt-2 truncate w-full">${preset.label}</span>
+        `;
+        btn.addEventListener('click', () => {
+          addTransaction(preset.amount, preset.label, preset.category);
+        });
+        presetGrid.appendChild(btn);
+      });
+    }
+
+    function renderBudgetHeader() {
+      const todayTx = getTodayTransactions();
+      const totalSpent = todayTx.reduce((sum, tx) => sum + tx.amount, 0);
+      const remaining = dailyBudget - totalSpent;
+      const pct = dailyBudget > 0 ? Math.round((totalSpent / dailyBudget) * 100) : 0;
+      const clampedPct = Math.min(pct, 100);
+
+      totalSpentEl.textContent = formatINR(totalSpent);
+      dailyLimitDisplayEl.textContent = formatINR(dailyBudget);
+
+      if (remaining >= 0) {
+        remainingBudgetEl.textContent = formatINR(remaining);
+        remainingBudgetEl.className = 'text-lg font-semibold text-emerald-600';
+      } else {
+        remainingBudgetEl.textContent = `Over by ${formatINR(Math.abs(remaining))}`;
+        remainingBudgetEl.className = 'text-lg font-semibold text-rose-600';
+      }
+
+      budgetProgressEl.style.width = `${clampedPct}%`;
+      budgetProgressEl.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-rose-500');
+
+      if (pct >= 100) {
+        budgetProgressEl.classList.add('bg-rose-500');
+        budgetStatusTextEl.textContent = `${pct}% — Daily limit reached`;
+        budgetStatusTextEl.className = 'text-rose-600 font-medium';
+      } else if (pct >= 75) {
+        budgetProgressEl.classList.add('bg-amber-500');
+        budgetStatusTextEl.textContent = `${pct}% — Getting close`;
+        budgetStatusTextEl.className = 'text-amber-600 font-medium';
+      } else {
+        budgetProgressEl.classList.add('bg-emerald-500');
+        budgetStatusTextEl.textContent = `${pct}% of daily limit`;
+        budgetStatusTextEl.className = 'text-slate-500';
+      }
+    }
+
+    function renderDigest() {
+      const todayTx = getTodayTransactions();
+      const totals = {
+        'Food & Drinks': 0,
+        'Commute': 0,
+        'Campus/Xerox': 0,
+        'Misc': 0
+      };
+
+      todayTx.forEach(tx => {
+        const cat = normalizeCategory(tx.category);
+        totals[cat] += tx.amount;
+      });
+
+      digestGrid.innerHTML = '';
+      Object.keys(totals).forEach(cat => {
+        const meta = CATEGORIES[cat];
+        const amount = totals[cat];
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100';
+        card.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base">${meta.icon}</span>
+            <span class="text-xs font-medium text-slate-600 truncate">${cat}</span>
+          </div>
+          <span class="text-xs font-bold ${amount > 0 ? 'text-slate-900' : 'text-slate-400'}">${formatINR(amount)}</span>
+        `;
+        digestGrid.appendChild(card);
+      });
+    }
+
+    function renderFeed() {
+      const todayTx = getTodayTransactions();
+      txCountEl.textContent = `${todayTx.length} ${todayTx.length === 1 ? 'entry' : 'entries'}`;
+      spendFeed.innerHTML = '';
+
+      if (todayTx.length === 0) {
+        spendFeed.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-200">
+            <p class="text-sm font-medium text-slate-500">No spends logged yet today</p>
+            <p class="text-xs text-slate-400 mt-1">Tap a quick chip above or add a custom amount.</p>
+          </div>
+        `;
+        return;
+      }
+
+      todayTx.forEach(tx => {
+        const cat = normalizeCategory(tx.category);
+        const meta = CATEGORIES[cat] || CATEGORIES['Misc'];
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-3 min-w-0';
+        left.innerHTML = `
+          <div class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-lg shrink-0">
+            ${meta.icon}
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-800 truncate"></p>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${meta.badge}">${cat}</span>
+              <span class="text-[11px] text-slate-400">${formatTime(tx.timestamp)}</span>
+            </div>
+          </div>
+        `;
+        left.querySelector('p').textContent = tx.label;
+
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-2.5 shrink-0 ml-2';
+
+        const amountSpan = document.createElement('span');
+        amountSpan.className = 'text-sm font-bold text-slate-900';
+        amountSpan.textContent = formatINR(tx.amount);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.setAttribute('aria-label', 'Delete transaction');
+        delBtn.className = 'w-8 h-8 flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 transition';
+        delBtn.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        `;
+        delBtn.addEventListener('click', () => deleteTransaction(tx.id));
+
+        right.appendChild(amountSpan);
+        right.appendChild(delBtn);
+
+        item.appendChild(left);
+        item.appendChild(right);
+        spendFeed.appendChild(item);
+      });
+    }
+
+    // --- Rendering Functions (7-Day History) ---
+    function renderHistory() {
+      const days = getLast7Days();
+      const dayStats = days.map(day => {
+        const list = historyByDate[day.key] || [];
+        const total = list.reduce((sum, tx) => sum + tx.amount, 0);
+        return { ...day, list, total };
+      });
+
+      // 1. Weekly Summary Card
+      const weeklyTotal = dayStats.reduce((sum, d) => sum + d.total, 0);
+      const dailyAvg = weeklyTotal / 7;
+      const daysUnderBudget = dayStats.filter(d => d.total <= dailyBudget).length;
+      const weeklyLimit = dailyBudget * 7;
+      const weeklyPct = weeklyLimit > 0 ? Math.round((weeklyTotal / weeklyLimit) * 100) : 0;
+      const clampedWeeklyPct = Math.min(weeklyPct, 100);
+
+      weeklyTotalEl.textContent = formatINR(weeklyTotal);
+      weeklyAvgEl.textContent = formatINR(dailyAvg);
+      weeklyUnderBudgetEl.textContent = `${daysUnderBudget}/7`;
+      weeklyLimitDisplayEl.textContent = formatINR(weeklyLimit);
+
+      weeklyProgressEl.style.width = `${clampedWeeklyPct}%`;
+      weeklyProgressEl.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-rose-500');
+      if (weeklyPct >= 100) {
+        weeklyProgressEl.classList.add('bg-rose-500');
+        weeklyStatusTextEl.textContent = `${weeklyPct}% — Over weekly budget`;
+        weeklyStatusTextEl.className = 'text-rose-600 font-medium';
+      } else if (weeklyPct >= 75) {
+        weeklyProgressEl.classList.add('bg-amber-500');
+        weeklyStatusTextEl.textContent = `${weeklyPct}% — Nearing weekly limit`;
+        weeklyStatusTextEl.className = 'text-amber-600 font-medium';
+      } else {
+        weeklyProgressEl.classList.add('bg-emerald-500');
+        weeklyStatusTextEl.textContent = `${weeklyPct}% of weekly budget`;
+        weeklyStatusTextEl.className = 'text-slate-500';
+      }
+
+      // 2. 7-Day Vertical Bar Chart
+      const maxVal = Math.max(dailyBudget * 1.15, ...dayStats.map(d => d.total), 50);
+      const limitPctFromBottom = Math.min(Math.max((dailyBudget / maxVal) * 100, 8), 92);
+      chartLimitLineEl.style.bottom = `calc(24px + ${limitPctFromBottom * 0.72}%)`;
+      chartLimitLabelEl.textContent = formatINR(dailyBudget);
+
+      weeklyBarChartEl.innerHTML = '';
+      dayStats.forEach(day => {
+        const isOver = day.total > dailyBudget;
+        const isSelected = expandedDateKey === day.key;
+        const heightPct = day.total > 0 ? Math.max(Math.round((day.total / maxVal) * 100), 6) : 3;
+
+        const colBtn = document.createElement('button');
+        colBtn.type = 'button';
+        colBtn.className = 'flex flex-col items-center justify-end h-full group focus:outline-none';
+        colBtn.innerHTML = `
+          <span class="text-[10px] font-semibold mb-1 ${day.total > 0 ? (isOver ? 'text-rose-600' : 'text-slate-600') : 'text-slate-300'}">
+            ${day.total > 0 ? Math.round(day.total) : '0'}
+          </span>
+          <div class="w-full flex-1 flex items-end justify-center px-0.5">
+            <div
+              class="w-full max-w-[28px] rounded-t-lg transition-all duration-300 ${
+                day.total === 0
+                  ? 'bg-slate-100'
+                  : isOver
+                    ? 'bg-rose-500 group-hover:bg-rose-600'
+                    : 'bg-indigo-500 group-hover:bg-indigo-600'
+              } ${isSelected ? 'ring-2 ring-offset-1 ring-slate-900' : ''}"
+              style="height: ${heightPct}%"
+            ></div>
+          </div>
+          <span class="text-[11px] mt-1.5 font-medium ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'}">
+            ${day.shortDay}
+          </span>
+        `;
+        colBtn.addEventListener('click', () => {
+          expandedDateKey = expandedDateKey === day.key ? null : day.key;
+          renderHistory();
+        });
+        weeklyBarChartEl.appendChild(colBtn);
+      });
+
+      // 3. Expandable 7-Day List (Newest first)
+      historyDayListEl.innerHTML = '';
+      [...dayStats].reverse().forEach(day => {
+        const isExpanded = expandedDateKey === day.key;
+        const isOver = day.total > dailyBudget;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `bg-white rounded-2xl shadow-sm border transition ${isExpanded ? 'border-indigo-200' : 'border-slate-100'}`;
+
+        const headerBtn = document.createElement('button');
+        headerBtn.type = 'button';
+        headerBtn.className = 'w-full flex items-center justify-between p-3.5 text-left';
+        headerBtn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${
+              day.total === 0 ? 'bg-slate-200' : isOver ? 'bg-rose-500' : 'bg-emerald-500'
+            }"></span>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-800">${day.fullLabel}</p>
+              <p class="text-[11px] text-slate-400">${day.list.length} ${day.list.length === 1 ? 'spend' : 'spends'}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold ${day.total === 0 ? 'text-slate-400' : isOver ? 'text-rose-600' : 'text-slate-900'}">
+              ${formatINR(day.total)}
+            </span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        `;
+        headerBtn.addEventListener('click', () => {
+          expandedDateKey = isExpanded ? null : day.key;
+          renderHistory();
+        });
+        wrapper.appendChild(headerBtn);
+
+        if (isExpanded) {
+          const detailBox = document.createElement('div');
+          detailBox.className = 'px-3.5 pb-3.5 pt-1 border-t border-slate-100 space-y-2';
+
+          if (day.list.length === 0) {
+            detailBox.innerHTML = `<p class="text-xs text-slate-400 py-2 text-center">No micro-spends logged on this day.</p>`;
+          } else {
+            day.list.forEach(tx => {
+              const cat = normalizeCategory(tx.category);
+              const meta = CATEGORIES[cat] || CATEGORIES['Misc'];
+              const row = document.createElement('div');
+              row.className = 'flex items-center justify-between py-1.5 text-xs';
+
+              const left = document.createElement('div');
+              left.className = 'flex items-center gap-2 min-w-0';
+              left.innerHTML = `
+                <span class="text-sm">${meta.icon}</span>
+                <div class="min-w-0">
+                  <p class="font-medium text-slate-700 truncate"></p>
+                  <p class="text-[10px] text-slate-400">${cat} • ${formatTime(tx.timestamp)}</p>
+                </div>
+              `;
+              left.querySelector('p').textContent = tx.label;
+
+              const right = document.createElement('div');
+              right.className = 'flex items-center gap-2 shrink-0';
+              right.innerHTML = `<span class="font-semibold text-slate-900">${formatINR(tx.amount)}</span>`;
+
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.setAttribute('aria-label', 'Delete transaction');
+              delBtn.className = 'text-slate-300 hover:text-rose-500 p-1 rounded-lg transition';
+              delBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              `;
+              delBtn.addEventListener('click', () => deleteTransaction(tx.id));
+
+              right.appendChild(delBtn);
+              row.appendChild(left);
+              row.appendChild(right);
+              detailBox.appendChild(row);
+            });
+          }
+          wrapper.appendChild(detailBox);
+        }
+
+        historyDayListEl.appendChild(wrapper);
+      });
+    }
+
+    function renderAll() {
+      renderBudgetHeader();
+      renderDigest();
+      renderFeed();
+      if (activeTab === 'history') {
+        renderHistory();
+      }
+    }
+
+    // --- Event Listeners ---
+    tabTodayBtn.addEventListener('click', () => setActiveTab('today'));
+    tabHistoryBtn.addEventListener('click', () => setActiveTab('history'));
+
+    editBudgetBtn.addEventListener('click', () => {
+      if (activeTab !== 'today') setActiveTab('today');
+      budgetInput.value = dailyBudget;
+      budgetEditForm.classList.remove('hidden');
+      budgetInput.focus();
+    });
+
+    cancelBudgetBtn.addEventListener('click', () => {
+      budgetEditForm.classList.add('hidden');
+    });
+
+    budgetEditForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = parseFloat(budgetInput.value);
+      if (!isNaN(val) && val >= 10) {
+        budgetEditForm.classList.add('hidden');
+        saveBudgetToCloud(val);
+      }
+    });
+
+    customSpendForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = customAmountInput.value;
+      const label = customLabelInput.value;
+      const category = customCategorySelect.value;
+
+      if (!amount || parseFloat(amount) <= 0) return;
+
+      addTransaction(amount, label, category);
+      customAmountInput.value = '';
+      customLabelInput.value = '';
+      customAmountInput.focus();
+    });
+
+    // Inline Reset Day Confirmation
+    function hideResetConfirm() {
+      resetConfirmGroup.classList.add('hidden');
+      resetDayBtn.classList.remove('hidden');
+    }
+
+    resetDayBtn.addEventListener('click', () => {
+      if (getTodayTransactions().length === 0) {
+        showToast('Nothing to clear today');
+        return;
+      }
+      resetDayBtn.classList.add('hidden');
+      resetConfirmGroup.classList.remove('hidden');
+    });
+
+    cancelResetBtn.addEventListener('click', hideResetConfirm);
+    confirmResetBtn.addEventListener('click', resetDay);
+
+    // Inline Reset All Confirmation
+    function hideResetAllConfirm() {
+      resetAllConfirmGroup.classList.add('hidden');
+      resetAllBtn.classList.remove('hidden');
+    }
+
+    resetAllBtn.addEventListener('click', () => {
+      if (Object.keys(historyByDate).length === 0) {
+        showToast('No saved history to clear');
+        return;
+      }
+      resetAllBtn.classList.add('hidden');
+      resetAllConfirmGroup.classList.remove('hidden');
+    });
+
+    cancelResetAllBtn.addEventListener('click', hideResetAllConfirm);
+    confirmResetAllBtn.addEventListener('click', resetAllData);
+
+    // Demo Week Filler
+    fillDemoBtn.addEventListener('click', fillDemoWeek);
+
+    // --- Initialize App ---
+    function init() {
+      const now = new Date();
+      todayDateEl.textContent = now.toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+
+      renderPresets();
+      renderAll();
+      initFirebase();
+    }
+
+    init();
+  </script>
+</body>
+</html>
